@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PaperLink</title>
+  <link rel="icon" href="/paperlink.ico" sizes="any">
+  <link rel="stylesheet" href="/pdfjs/web/pdf_viewer.css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/icons/umd/lucide.min.js"></script>
+  <script type="module" src="/reader.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1><img class="app-wordmark" src="/paperlink-wordmark.svg" alt="PaperLink" width="114" height="30"></h1>
+    <nav class="view-nav" aria-label="工作区">
+      <button id="show-library" type="button" aria-controls="library-view" aria-pressed="false"><i data-lucide="library-big"></i>文献库</button>
+      <button id="show-reader" type="button" aria-controls="reader-view" aria-pressed="true" aria-label="阅读器"><i data-lucide="book-open"></i>阅读器 <span id="reader-count" aria-hidden="true">0</span></button>
+      <button id="show-ai" type="button" aria-controls="ai-view" aria-pressed="false"><i data-lucide="messages-square"></i>AI 对话</button>
+    </nav>
+    <code id="directory" aria-label="文献库目录"></code>
+    <span id="status" role="status" aria-live="polite"></span>
+    <button id="open-ai-settings" class="icon" type="button" title="AI 设置" aria-label="AI 设置"><i data-lucide="settings"></i></button>
+    <button id="refresh" class="icon" title="重读 CSV" aria-label="重读 CSV"><i data-lucide="refresh-cw"></i></button>
+    <button id="open-library-audit" class="icon" type="button" title="文献库审查" aria-label="文献库审查"><i data-lucide="clipboard-check"></i></button>
+    <button id="open-batch-import" type="button" hidden>批量导入</button>
+    <button id="add" class="primary" title="用本地 PDF 新建文献条目"><i data-lucide="plus"></i>新建文献</button>
+  </header>
+  <main id="library-view" hidden>
+    <aside class="library-filters" aria-label="标签筛选">
+      <div class="library-filter-heading"><h2>标签</h2><button id="clear-filters" type="button" disabled>清空</button></div>
+      <div id="tags"></div>
+    </aside>
+    <section class="library-results" aria-labelledby="all-papers">
+      <div class="library-heading">
+        <h2 id="all-papers">全部文献</h2>
+        <output id="paper-count" aria-live="polite"></output>
+        <input id="search" type="search" placeholder="搜索文献" aria-label="搜索文献">
+        <details id="column-picker">
+          <summary><i data-lucide="columns-3"></i>显示列</summary>
+          <div id="paper-columns"></div>
+        </details>
+      </div>
+      <div class="paper-table-scroll">
+        <table class="paper-table" aria-labelledby="all-papers">
+          <colgroup id="paper-column-widths"></colgroup>
+          <thead><tr id="paper-headings"></tr></thead>
+          <tbody id="papers"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <main id="reader-view">
+    <nav id="reader-tabs" aria-label="已打开的文献"></nav>
+    <div id="reader-tab-details" role="tooltip" hidden></div>
+    <section class="reader" aria-label="原文阅读器">
+      <div class="toolbar">
+        <span id="file" class="file">原文 PDF</span>
+        <div class="actions">
+          <button id="return-jump" class="icon" type="button" title="返回跳转前的位置" aria-label="返回跳转前的位置" disabled><i data-lucide="arrow-left"></i></button>
+          <button id="previous" class="icon" title="上一页" aria-label="上一页"><i data-lucide="chevron-left"></i></button>
+          <form id="page-jump" class="page-jump">
+            <input id="page-input" type="text" inputmode="numeric" pattern="[0-9]+" aria-label="页码" title="输入页码后按 Enter" disabled>
+            <span id="page-total"></span>
+            <output id="page-number" class="sr-only">–</output>
+          </form>
+          <button id="next" class="icon" title="下一页" aria-label="下一页"><i data-lucide="chevron-right"></i></button>
+          <button id="zoom-out" class="icon" title="缩小" aria-label="缩小"><i data-lucide="zoom-out"></i></button>
+          <button id="zoom-in" class="icon" title="放大" aria-label="放大"><i data-lucide="zoom-in"></i></button>
+          <button id="fit-window" class="icon" title="适应窗口" aria-label="适应窗口" disabled><i data-lucide="maximize"></i></button>
+          <button id="mark" class="icon" title="批注所选文字" aria-label="批注所选文字" disabled><i data-lucide="highlighter"></i></button>
+          <button id="ask-paper" class="icon" type="button" title="论文问答" aria-label="论文问答" disabled><i data-lucide="message-circle-question"></i></button>
+          <button id="add-page-note" class="icon" type="button" title="添加便签，随后点击页面" aria-label="添加便签" aria-pressed="false" disabled><i data-lucide="sticky-note"></i></button>
+          <button id="undo-annotation" class="icon" title="撤回批注（Ctrl+Z）" aria-label="撤回批注" aria-keyshortcuts="Control+Z Meta+Z" disabled><i data-lucide="undo-2"></i></button>
+          <button id="convert" class="icon" title="转为 Typst" aria-label="转为 Typst" disabled><i data-lucide="file-output"></i></button>
+          <button id="insert-page" class="icon" title="把当前原页插入 Typst" aria-label="把当前原页插入 Typst" disabled><i data-lucide="file-image"></i></button>
+          <button id="toggle-reader-sidebar" class="icon" type="button" title="隐藏右侧栏" aria-label="隐藏右侧栏" aria-controls="reader-sidebar" aria-expanded="true"><i data-lucide="panel-right-close"></i></button>
+        </div>
+      </div>
+      <div class="reader-scroll" id="reader-scroll" tabindex="0" aria-label="PDF 页面"><div id="page"></div></div>
+      <div id="pdf-empty" hidden>
+        <h2>还未关联原文</h2>
+        <button id="attach-pdf" class="primary" type="button"><i data-lucide="paperclip"></i>关联本篇 PDF</button>
+      </div>
+    </section>
+    <aside id="reader-sidebar" class="workbench">
+      <nav id="sidebar-jumps" aria-label="右侧栏区块">
+        <button class="paper-info" type="button" aria-controls="paper-info-panel" aria-label="跳转到文献信息" title="文献信息"></button>
+        <button class="custom-tags" type="button" aria-controls="paper-tags-panel" aria-label="跳转到自定义标签" title="自定义标签"></button>
+        <button class="annotation-section" type="button" aria-controls="annotation-panel" aria-label="跳转到批注" title="批注"></button>
+        <button class="notes" type="button" aria-controls="typst-panel" aria-label="跳转到 Typst" title="Typst"></button>
+      </nav>
+      <div id="sidebar-sections">
+      <details class="section paper-info" id="paper-info-panel" open>
+        <summary><i data-lucide="info"></i>文献信息</summary>
+        <div class="section-body">
+        <button id="edit-paper" class="icon" type="button" title="编辑题录" aria-label="编辑题录" disabled><i data-lucide="pencil"></i></button>
+        <div id="info"></div>
+        <div class="paper-file-actions">
+          <select id="paper-pdf" aria-label="PDF 附件" hidden></select>
+          <button id="reveal-pdf" type="button" disabled><i data-lucide="folder-open"></i>打开所在文件夹</button>
+        </div>
+        </div>
+      </details>
+      <details class="section custom-tags" id="paper-tags-panel" open>
+        <summary><i data-lucide="tags"></i>自定义标签</summary>
+        <div class="section-body tag-panel">
+          <div class="tag-panel-content">
+            <div id="paper-tags" class="tag-tree"></div>
+            <div id="legacy-paper-tags" class="tags"></div>
+          </div>
+          <div class="tag-panel-actions">
+            <button id="toggle-tag-branches" type="button" aria-controls="paper-tags" hidden>展开全部</button>
+            <button id="edit-tags" class="icon" type="button" title="编辑标签" aria-label="编辑标签" disabled><i data-lucide="pencil"></i></button>
+          </div>
+        </div>
+      </details>
+      <details class="section annotation-section" open id="annotation-panel">
+        <summary><i data-lucide="highlighter"></i>批注 <span id="count"></span></summary>
+        <div id="annotation-export-state" class="form-error" role="status"></div>
+        <div id="annotations" class="section-body"></div>
+      </details>
+      <details class="section notes" id="typst-panel" open>
+        <summary><i data-lucide="file-pen-line"></i>Typst</summary>
+        <div class="section-body">
+        <div id="paper-typst" hidden>
+          <div class="paper-document-switch" role="group" aria-label="当前文献的 Typst 文档">
+            <button type="button" data-kind="annotations" aria-pressed="false">批注汇总</button>
+            <button type="button" data-kind="paper-note" aria-pressed="false">文献笔记</button>
+            <button type="button" data-kind="translation" aria-pressed="false" hidden>历史译稿</button>
+          </div>
+          <button id="open-note-folder" type="button" disabled>打开笔记文件夹</button>
+        </div>
+        <div class="note-header">
+          <button id="expand-editor" class="icon" title="扩大编辑区" aria-label="扩大编辑区" aria-pressed="false"><i data-lucide="panel-right-close"></i></button>
+          <button id="new-note" class="icon" title="新建笔记" aria-label="新建笔记"><i data-lucide="file-plus"></i></button>
+          <button id="save" title="保存源文件" aria-label="保存源文件"><i data-lucide="save"></i>保存</button>
+          <button id="compile" class="primary"><i data-lucide="play"></i>编译 PDF</button>
+        </div>
+        <div class="document-picker">
+          <select id="documents" aria-label="Typst 文档"></select>
+          <button id="reload-source" class="icon" title="重读 Typst 源文件" aria-label="重读 Typst 源文件"><i data-lucide="rotate-ccw"></i></button>
+          <button id="copy-path" class="icon" title="复制 Typst 源路径" aria-label="复制 Typst 源路径"><i data-lucide="copy"></i></button>
+        </div>
+        <div id="document-state" class="muted" role="status"></div>
+        <textarea id="source" spellcheck="false" aria-label="Typst 源文件"></textarea>
+        <pre id="diagnostics" role="alert" hidden></pre>
+        <div class="preview-actions">
+          <button id="toggle-preview" hidden aria-pressed="false"><i data-lucide="panel-bottom"></i>对照 PDF</button>
+          <a id="preview-link" target="_blank" rel="noopener" hidden>打开编译后的 PDF</a>
+        </div>
+        <iframe id="preview" title="Typst 编译预览" hidden></iframe>
+        </div>
+      </details>
+      </div>
+    </aside>
+  </main>
+  <main id="ai-view" hidden>
+    <header class="ai-view-header">
+      <h2 id="paper-question-source">未打开 PDF</h2>
+      <button id="ai-back-to-reader" type="button"><i data-lucide="book-open"></i>阅读器</button>
+    </header>
+    <section id="paper-question" aria-label="论文问答" hidden>
+      <div id="paper-question-answer" role="log" aria-label="问答记录"></div>
+      <form id="paper-question-form">
+        <p id="paper-question-options-status" role="status"></p>
+        <p id="paper-question-status" role="status"></p>
+        <textarea name="question" rows="3" required maxlength="1200" aria-label="问题" placeholder="关于这篇论文，你想问什么？"></textarea>
+        <div class="paper-question-options">
+          <label>模型 <select name="model" aria-label="问答模型" disabled><option value="">默认模型</option></select></label>
+          <label>推理 <select name="effort" aria-label="问答推理强度" disabled><option value="">默认</option></select></label>
+        </div>
+        <button type="submit" class="primary"><i data-lucide="send"></i>提问</button>
+      </form>
+    </section>
+  </main>
+  <div id="annotation-tools" role="group" aria-label="选区批注" hidden>
+    <div id="annotation-choice-field" hidden>
+      <div class="annotation-choice-title" aria-hidden="true"><mark id="annotation-choice-quote"></mark><i data-lucide="chevron-down"></i></div>
+      <select id="annotation-choice" aria-label="切换重叠批注"></select>
+    </div>
+    <div class="annotation-tool-row">
+      <button class="icon" data-kind="highlight" title="高亮" aria-label="高亮"><i data-lucide="highlighter"></i></button>
+      <button class="icon" data-kind="underline" title="下划线" aria-label="下划线"><i data-lucide="underline"></i></button>
+      <div id="annotation-colors" role="group" aria-label="批注颜色"></div>
+      <button id="explain-term" class="icon" title="解释术语" aria-label="解释术语"><span aria-hidden="true">中/英</span></button>
+      <button id="delete-annotation" class="icon danger" title="删除批注" aria-label="删除批注" hidden><i data-lucide="trash-2"></i></button>
+      <button id="edit-page-note" class="icon" type="button" title="编辑便签" aria-label="编辑便签" hidden><i data-lucide="pencil"></i></button>
+      <button id="preview-page-note" class="icon" type="button" title="预览便签" aria-label="预览便签" hidden><i data-lucide="eye"></i></button>
+    </div>
+    <div id="inline-annotation-text">
+      <strong id="inline-note-preview-title" hidden></strong>
+      <div id="inline-note-preview" hidden></div>
+      <input id="inline-note-title" type="text" aria-label="便签标题" placeholder="标题（可选）" hidden>
+      <textarea id="inline-comment" rows="1" aria-label="编辑批注评论" placeholder="添加评论…"></textarea>
+    </div>
+  </div>
+  <div id="term-panel" popover="auto" role="dialog" aria-labelledby="term-title">
+    <div class="comment-header">
+      <h2 id="term-title">术语解释</h2>
+      <button id="close-term" class="icon" type="button" title="关闭术语解释" aria-label="关闭术语解释"><i data-lucide="x"></i></button>
+    </div>
+    <div class="term-body">
+      <strong id="term-query"></strong>
+      <p id="term-translation" aria-live="polite" hidden></p>
+      <p id="term-status" role="status"></p>
+      <div id="term-result" hidden></div>
+      <button id="term-settings" type="button" hidden>AI 设置</button>
+      <button id="insert-term" type="button" hidden><i data-lucide="file-input"></i>插入 Typst</button>
+    </div>
+  </div>
+  <dialog id="capture" aria-labelledby="capture-title">
+    <div class="comment-header">
+      <h2 id="capture-title">添加批注</h2>
+      <button id="close-comment" class="icon" type="button" title="关闭评论" aria-label="关闭评论"><i data-lucide="x"></i></button>
+    </div>
+    <blockquote id="selection"></blockquote>
+    <label id="note-title-field" hidden>标题（可选）<input id="note-title" type="text"></label>
+    <label><span id="comment-label">评论</span><textarea id="comment" rows="3"></textarea></label>
+    <p id="comment-error" class="form-error" role="alert"></p>
+  </dialog>
+  <dialog id="resource">
+    <form id="resource-form">
+      <h2 id="resource-title">新建文献</h2>
+      <p id="resource-paper" hidden></p>
+      <label>PDF 路径<input name="location" placeholder="D:\Papers\paper.pdf" aria-describedby="resource-help" required></label>
+      <p id="resource-help" class="muted">在资源管理器中对 PDF 使用「复制文件地址」，然后粘贴到这里。文件保留在原位置。</p>
+      <label data-new-paper>标题<input name="title" placeholder="默认使用文件名"></label>
+      <label data-new-paper>标签<input name="tags" placeholder="以逗号分隔"></label>
+      <p id="resource-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-close="resource">取消</button><button class="primary">关联</button></div>
+    </form>
+  </dialog>
+  <dialog id="conversion">
+    <form id="conversion-form">
+      <h2>PDF 转 Typst</h2>
+      <fieldset class="conversion-mode">
+        <legend>生成方式</legend>
+        <label><input type="radio" name="mode" value="editable" checked>正文草稿</label>
+        <label><input type="radio" name="mode" value="facsimile">保留原版页面</label>
+      </fieldset>
+      <div class="page-range">
+        <label>从第几页<input id="convert-first" name="first" type="number" min="1" required></label>
+        <label>到第几页<input id="convert-last" name="last" type="number" min="1" required></label>
+      </div>
+      <p id="convert-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-close="conversion">取消</button><button id="convert-submit" class="primary">生成 Typst</button></div>
+    </form>
+  </dialog>
+  <dialog id="ai-settings" aria-labelledby="ai-settings-title">
+    <form id="ai-settings-form">
+      <h2 id="ai-settings-title">AI 设置</h2>
+      <label>模型提供商<select name="provider"><option value="deepseek">DeepSeek 官方</option><option value="compatible">兼容接口</option></select></label>
+      <button id="import-dsh" type="button"><i data-lucide="download"></i>从 DSH NEXT 带入配置</button>
+      <label>API 地址<input name="base" type="url" required maxlength="1000" autocomplete="off"></label>
+      <label>默认模型<input name="model" list="ai-default-models" required maxlength="200" autocomplete="off"></label>
+      <datalist id="ai-default-models"></datalist>
+      <label>API 密钥<input name="key" type="password" maxlength="8192" autocomplete="off"></label>
+      <label class="ai-key-clear" hidden><input name="clearKey" type="checkbox">清除已保存的密钥</label>
+      <div class="ai-model-actions"><strong>问答可选模型</strong><button id="detect-ai-models" type="button"><i data-lucide="search"></i>检测模型</button></div>
+      <input id="filter-ai-models" type="search" aria-label="筛选模型" placeholder="筛选模型" hidden>
+      <div id="ai-model-list" role="group" aria-label="问答可选模型" hidden></div>
+      <p id="ai-settings-status" role="status"></p>
+      <div class="dialog-actions"><button type="button" data-close="ai-settings">关闭</button><button id="test-ai" type="button">测试连接</button><button class="primary">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="batch-import" aria-labelledby="batch-import-title">
+    <h2 id="batch-import-title">批量导入</h2>
+    <form id="batch-import-form">
+      <label for="batch-paths">本地 PDF 或专题库 YAML，每行一个完整路径</label>
+      <textarea id="batch-paths" rows="4" required aria-describedby="batch-help"></textarea>
+      <p id="batch-help">在资源管理器可多选文件并「复制文件地址」后粘贴。专题库导入题录、可匹配的标签和主 PDF。</p>
+      <button type="submit" id="preview-batch">预览</button>
+    </form>
+    <p id="batch-status" role="status"></p>
+    <div id="batch-preview" hidden>
+      <table>
+        <thead><tr><th scope="col">导入</th><th scope="col">文献</th><th scope="col">检查结果</th></tr></thead>
+        <tbody id="batch-rows"></tbody>
+      </table>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" data-close="batch-import">关闭</button>
+      <button type="button" id="apply-batch" class="primary" disabled>导入已选文献</button>
+    </div>
+  </dialog>
+  <dialog id="library-audit" aria-labelledby="library-audit-title">
+    <h2 id="library-audit-title">文献库审查</h2>
+    <p id="library-audit-status" role="status"></p>
+    <ul id="library-audit-issues"></ul>
+    <div class="dialog-actions"><button type="button" data-close="library-audit">关闭</button></div>
+  </dialog>
+  <dialog id="paper-dialog">
+    <form id="paper-form">
+      <h2>编辑文献信息</h2>
+      <label>标题<input name="title" required></label>
+      <label>作者<input name="authors" placeholder="多位作者以 | 分隔"></label>
+      <fieldset id="yaml-paper-fields" hidden disabled>
+        <legend>文献索引</legend>
+        <div class="page-range">
+          <label>第一作者<input name="first_author"></label>
+          <label>DOI<input name="doi"></label>
+        </div>
+        <label>网页链接<input name="web_url" type="url"></label>
+        <label>本地 PDF<input name="local_path"></label>
+        <label>路径变更<select name="pdf_change">
+          <option value="">自动识别或替换附件</option>
+          <option value="relocate">原文件已移动，保留批注</option>
+        </select></label>
+        <div class="page-range">
+          <label>界别<input name="organization_type" list="organization-options"></label>
+          <label>文献类别<input name="publication_type" list="publication-options"></label>
+          <label>机构<input name="affiliation"></label>
+          <label>领域<input name="field" placeholder="模型 | 优化"></label>
+        </div>
+        <datalist id="organization-options"><option value="公司"><option value="学校"><option value="院所"></datalist>
+        <datalist id="publication-options"><option value="期刊"><option value="会议"><option value="预印"><option value="书章"></datalist>
+      </fieldset>
+      <fieldset id="edit-research-groups">
+        <legend>组别</legend>
+        <ol id="research-group-list"></ol>
+        <div class="research-group-add">
+          <input id="research-group-name" list="research-group-options" aria-label="组别名称" placeholder="选择或输入组别">
+          <datalist id="research-group-options"></datalist>
+          <button id="add-research-group" type="button">添加</button>
+        </div>
+        <p id="research-group-error" class="form-error" role="alert" hidden></p>
+      </fieldset>
+      <div class="page-range">
+        <label>发表日期<input name="published" placeholder="YYYY-MM-DD"></label>
+        <label>出版物<input name="venue"></label>
+      </div>
+      <div class="page-range">
+        <label><span id="progress-label">阅读完成度</span><span class="percent-field"><input name="progress" aria-labelledby="progress-label" inputmode="decimal" placeholder="0–100"><span aria-hidden="true">%</span></span></label>
+        <label>重要程度<input name="importance" inputmode="numeric" placeholder="1–100"></label>
+      </div>
+      <p id="paper-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-close="paper-dialog">取消</button><button class="primary">保存题录</button></div>
+    </form>
+  </dialog>
+  <dialog id="tags-dialog" aria-labelledby="tags-title">
+    <form id="tags-form">
+      <h2 id="tags-title">编辑自定义标签</h2>
+      <div class="tag-definition-actions">
+        <button type="button" id="open-tag-definitions"><i data-lucide="file-pen-line"></i>打开标签定义</button>
+        <button type="button" id="reload-tag-definitions"><i data-lucide="rotate-cw"></i>重读标签定义</button>
+      </div>
+      <div id="tag-options" class="tag-options tag-tree"></div>
+      <label id="legacy-tags-label" hidden>原有自由标签<input name="tags"></label>
+      <p id="tags-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-close="tags-dialog">取消</button><button class="primary">保存标签</button></div>
+    </form>
+  </dialog>
+  <dialog id="note-dialog">
+    <form id="note-form">
+      <h2>新建 Typst 笔记</h2>
+      <label>笔记标题<input name="title" maxlength="180" required></label>
+      <p id="note-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-close="note-dialog">取消</button><button class="primary">新建</button></div>
+    </form>
+  </dialog>
+  <dialog id="insert-dialog">
+    <form id="insert-form">
+      <h2 id="insert-title">插入批注摘录</h2>
+      <label>目标 Typst 文档<select id="insert-target" required></select></label>
+      <p id="insert-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" data-close="insert-dialog">取消</button><button class="primary">插入</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PaperLink · EmbedPDF 试验</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+    header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px 12px}
+    #viewer{min-height:0;position:relative}
+    select{max-width:100%}
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/">返回 PaperLink</a>
+    <strong>EmbedPDF 试验</strong>
+    <select id="files" aria-label="原文 PDF"></select>
+    <span id="error" role="alert"></span>
+  </header>
+  <div id="viewer"></div>
+  <script type="module" src="/embedpdf-trial.js"></script>
+</body>
+</html>

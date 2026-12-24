@@ -1,0 +1,17 @@
+taxonomy:
+  - id: model
+    name: 模型
+    children:
+      - id: architecture
+        name: 神经网络架构
+        children:
+          - { id: transformer, name: Transformer }
+          - { id: rnn, name: RNN }
+  - id: application
+    name: 应用
+    children:
+      - id: nlp
+        name: 自然语言处理
+        children:
+          - { id: question-answering, name: 问答 }
+          - { id: summarization, name: 摘要生成 }

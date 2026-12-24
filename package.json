@@ -1,0 +1,23 @@
+{
+  "name": "paperlink-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node prototype/server.mjs"
+  },
+  "dependencies": {
+    "@embedpdf/snippet": "2.15.1",
+    "csv-parse": "7.0.3",
+    "csv-stringify": "6.9.0",
+    "express": "5.3.0",
+    "lucide": "1.84.0",
+    "markdown-it": "15.0.3",
+    "pdfjs-dist": "5.4.624",
+    "saxes": "6.0.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  },
+  "version": "0.1.0"
+}
